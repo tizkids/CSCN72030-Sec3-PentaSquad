@@ -5,8 +5,7 @@ public class Sensor
 	public Sensor()
 	{ }
 	
-	private:
-	string reading;
+	private string reading;
 
     void currentValueUnit()
 	{
