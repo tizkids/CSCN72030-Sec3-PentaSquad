@@ -1,4 +1,4 @@
-using system;
+using System;
 
 namespace Scada.Core.Message
 {
@@ -6,5 +6,8 @@ namespace Scada.Core.Message
     {
         void Subscribe(string eventName, Action<object> listener);
         void Publish(string eventName, object data);
+
+        void Unsubscribe(string eventName, Action<object> listener);
+
     }
 }

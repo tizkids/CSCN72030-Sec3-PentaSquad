@@ -25,5 +25,13 @@ namespace Scada.Core.Message
                 listener?.Invoke(data);
             }
         }
+
+        public void Unsubscribe(string eventName, Action<object> listener)
+        {
+            if(_subscribers.ContainsKey(eventName))
+            {
+                _subscribers[eventName] -= listener;
+            }
+        }
     }
 }
