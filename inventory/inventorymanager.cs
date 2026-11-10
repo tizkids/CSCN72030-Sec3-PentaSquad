@@ -1,15 +1,24 @@
 using System.Collections.Generic;
+using Scada.Core.Message; // <-- Your teammate's namespace
 
 namespace ColdStorage.Inventory
 {
     public class InventoryManager
     {
-        // Key = ZoneId, Value = List of Pallets in that zone
         private readonly Dictionary<string, List<Pallet>> _zoneInventory = new();
 
-        /// <summary>
-        /// Registers a new zone in the inventory system.
-        /// </summary>
+        // The Message Bus
+        private readonly IMessageBus? _messageBus;
+
+        // Default constructor (for unit tests)
+        public InventoryManager() { }
+
+        // Constructor with Bus
+        public InventoryManager(IMessageBus messageBus)
+        {
+            _messageBus = messageBus;
+        }
+
         public void RegisterZone(string zoneId)
         {
             if (!_zoneInventory.ContainsKey(zoneId))
@@ -18,28 +27,23 @@ namespace ColdStorage.Inventory
             }
         }
 
-        /// <summary>
-        /// Adds a pallet to a specific zone.
-        /// </summary>
         public bool AddPalletToZone(string zoneId, Pallet pallet)
         {
             if (!_zoneInventory.ContainsKey(zoneId)) return false;
 
             _zoneInventory[zoneId].Add(pallet);
+
+            // Publish to teammate's bus using string event
+            _messageBus?.Publish("PalletAdded", new { ZoneId = zoneId, Pallet = pallet });
+
             return true;
         }
 
-        /// <summary>
-        /// Gets the total number of pallets in a specific zone.
-        /// </summary>
         public int GetPalletCount(string zoneId)
         {
             return _zoneInventory.ContainsKey(zoneId) ? _zoneInventory[zoneId].Count : 0;
         }
 
-        /// <summary>
-        /// Gets a list of all pallets in a zone.
-        /// </summary>
         public List<Pallet> GetPalletsInZone(string zoneId)
         {
             return _zoneInventory.ContainsKey(zoneId)
