@@ -1,4 +1,4 @@
-using system;
+using System;
 
 namespace Scada.Core.Message
 {

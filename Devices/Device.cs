@@ -20,12 +20,13 @@ public class DeviceInfo
 	private string deviceStatus;
 	public void GetDeviceInfo()
 	{
-		return {
-		id: this.deviceId,
-		name: this.deviceName,
-		type: this.deviceType,
-		status: this.deviceStatus
-		}
+		_ = new
+		{
+		id = this.deviceId,
+		name = this.deviceName,
+		type = this.deviceType,
+		status = this.deviceStatus
+		};
 	}
 	public void UpdateDeviceStatus()
 	{
