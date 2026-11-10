@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using Microsoft.VisualBasic;
 
 /// <summary>
 /// This is the message bus for our SCADA HMI System
@@ -22,7 +23,18 @@ namespace Scada.Core.Message
         {
             if(_subscribers.TryGetValue(eventName, out var listener))
             {
-                listener?.Invoke(data);
+                foreach(var handler in listener.GetInvocationList())
+                {
+                    try
+                    {
+                        handler.DynamicInvoke(data);
+                    }
+                    catch(Exception ex)
+                    {
+                        Console.WriteLine($"Subscriber error on '{eventName}': {ex.InnerException?.Message ?? ex.Message}");
+                        
+                    }
+                }
             }
         }
 
