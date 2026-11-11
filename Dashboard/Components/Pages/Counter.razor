@@ -1,19 +1,27 @@
-﻿@page "/counter"
-@rendermode InteractiveServer
+﻿@page "/"
 
-<PageTitle>Counter</PageTitle>
+<PageTitle>Cold Chain Dashboard</PageTitle>
+<div class="room-grid">
+    <h1>Cold Chain Dashboard</h1>
 
-<h1>Counter</h1>
+    <div class="room-card">
+        <h2>Frozen</h2>
+        <p class="temp">-18.0 °C</p>
+        <p>Humidity 60 %</p>
+    </div>
 
-<p role="status">Current count: @currentCount</p>
 
-<button class="btn btn-primary" @onclick="IncrementCount">Click me</button>
 
-@code {
-    private int currentCount = 0;
+    <div class="room-card">
+        <h2>Chilled</h2>
+        <p class="temp">2.0 °C</p>
+        <p>Humidity 70 %</p>
+    </div>
 
-    private void IncrementCount()
-    {
-        currentCount++;
-    }
-}
+
+    <div class="room-card">
+        <h2>Deep Frozee</h2>
+        <p class="temp">-25.0 °C</p>
+        <p>Humidity 55 %</p>
+    </div>
+</div>
