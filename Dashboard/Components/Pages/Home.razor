@@ -1,27 +1,32 @@
 ﻿@page "/"
 
 <PageTitle>Cold Chain Dashboard</PageTitle>
+
+<h1>Cold Chain Dashboard</h1>
+
 <div class="room-grid">
-    <h1>Cold Chain Dashboard</h1>
-
-    <div class="room-card">
-        <h2>Frozen</h2>
-        <p class="temp">-18.0 °C</p>
-        <p>Humidity 60 %</p>
-    </div>
-
-
-
-    <div class="room-card">
-        <h2>Chilled</h2>
-        <p class="temp">2.0 °C</p>
-        <p>Humidity 70 %</p>
-    </div>
-
-
-    <div class="room-card">
-        <h2>Deep Freeze</h2>
-        <p class="temp">-25.0 °C</p>
-        <p>Humidity 55 %</p>
-    </div>
+    @foreach (var room in rooms)
+    {
+        <div class="room-card">
+            <h2>@room.Name</h2>
+            <p class="temp">@room.Temperature.ToString("0.0") °C</p>
+            <p>Humidity @room.Humidity %</p>
+        </div>
+    }
 </div>
+
+@code {
+    private List<Room> rooms = new()
+    {
+        new Room { Name = "Frozen", Temperature = -18.0, Humidity = 60 },
+        new Room { Name = "Chilled", Temperature = 2, Humidity = 70 },
+        new Room { Name = "Deep Frozen", Temperature = -25, Humidity = 55 },
+    };
+
+    private class Room
+    {
+        public string Name { get; set; } = "";
+        public double Temperature { get; set; }
+        public int Humidity { get; set; }
+    }
+}
