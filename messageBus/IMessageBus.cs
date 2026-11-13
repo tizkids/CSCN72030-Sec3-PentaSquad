@@ -8,6 +8,7 @@ namespace Scada.Core.Message
         void Publish(string eventName, object data);
 
         void Unsubscribe(string eventName, Action<object> listener);
+        
 
     }
 }
