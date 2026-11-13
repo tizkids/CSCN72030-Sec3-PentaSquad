@@ -77,3 +77,6 @@ h1:focus {
     flex-wrap: wrap;
     gap: 16px;
 }
+.room-card.normal   { border-left-color: green; }
+.room-card.warning  { border-left-color: orange; }
+.room-card.critical { border-left-color: red; }
