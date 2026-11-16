@@ -9,20 +9,56 @@ namespace Scada.Core.Message
     public class MessageBus : IMessageBus
     {
         private readonly Dictionary<string, Action<object>> _subscribers = new();
+        private readonly object _lock = new();
+        
 
         public void Subscribe(string eventName, Action<object> listener)
         {
-            if (!_subscribers.ContainsKey(eventName))
+            lock (_lock)
             {
-                _subscribers[eventName] = delegate { };
+                if (!_subscribers.ContainsKey(eventName))
+                {
+                    _subscribers[eventName] = delegate { };
+                }
+                _subscribers[eventName] += listener;
             }
-            _subscribers[eventName] += listener;
         }
         public void Publish(string eventName, object data) 
         {
-            if(_subscribers.TryGetValue(eventName, out var listener))
+            Delegate? handlers = null;
+
+            lock (_lock)
             {
-                listener?.Invoke(data);
+                if (_subscribers.TryGetValue(eventName, out var listener))
+                {
+                    handlers = listener;
+                }
+            }
+            if (handlers == null) return;
+            foreach(var handler in handlers.GetInvocationList())
+            {
+                try
+                {
+                    handler.DynamicInvoke(data);
+                }
+                catch(Exception ex)
+                {
+                    Console.WriteLine($"Subscriber error on '{eventName}': {ex.InnerException?.Message ?? ex.Message}");
+                    
+                }
+            }
+            
+        }
+
+        public void Unsubscribe(string eventName, Action<object> listener)
+        {
+            lock(_lock)
+            {
+                if(_subscribers.ContainsKey(eventName))
+                {
+                    _subscribers[eventName] -= listener;
+                
+                }
             }
         }
     }
