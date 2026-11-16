@@ -1,7 +1,90 @@
 ﻿@page "/"
 
-<PageTitle>Home</PageTitle>
+@rendermode InteractiveServer
+@implements IDisposable
+<PageTitle>Cold Chain Dashboard</PageTitle>
 
-<h1>Hello, world!</h1>
+<h1>Cold Chain Dashboard</h1>
 
-Welcome to your new app.
+<div class="room-grid">
+    @foreach (var room in rooms)
+    {
+        <div class="room-card @GetStatus(room)">
+            <h2>@room.Name</h2>
+            <p class="temp">@room.Temperature.ToString("0.0") °C</p>
+            <p>Humidity @room.Humidity %</p>
+            <button @onclick="() => Boost(room)" disabled="@room.IsBoosting">
+            @(room.IsBoosting ? "Boosting..." : "Boost Compressor")
+            </button>
+        </div>
+    }
+</div>
+
+@code {
+    private void Boost(Room room)
+    {
+        room.IsBoosting = true;
+        room.BoostTicksLeft = 5;
+    }
+    private System.Threading.Timer? timer;
+    private Random random = new();
+
+    protected override void OnInitialized()
+    {
+        timer = new System.Threading.Timer(_ => InvokeAsync(UpdateTemperatures), null, 2000, 2000);
+    }
+
+    private void UpdateTemperatures()
+    {
+        foreach (var room in rooms)
+        {
+            double change;
+            if(room.IsBoosting)
+            {
+                change = -0.5;
+                room.BoostTicksLeft--;
+                if(room.BoostTicksLeft == 0)
+                {
+                    room.IsBoosting = false;
+                }
+            }
+            else
+            {
+                change = random.NextDouble()-0.5;
+            }
+            room.Temperature = Math.Round(room.Temperature + change, 1);
+        }
+        StateHasChanged();
+    }
+
+    public void Dispose()
+    {
+        timer?.Dispose();
+    }
+    private string GetStatus(Room room)
+    {
+        if (room.Temperature > room.CriticalAbove) return "critical";
+        if (room.Temperature > room.WarningAbove) return "warning";
+        return "normal";
+    }
+    private List<Room> rooms = new()
+    {
+        new Room { Name = "Frozen", Temperature = -18.0, Humidity = 60, WarningAbove = -16, CriticalAbove = -14 },
+        new Room { Name = "Chilled", Temperature = 2.0, Humidity = 70, WarningAbove = 4, CriticalAbove = 6 },
+        new Room { Name = "Deep Freeze", Temperature = -25.0, Humidity = 55, WarningAbove = -22, CriticalAbove = -20 },
+    };
+    
+
+    private class Room
+    {
+        
+        public string Name { get; set; } = "";
+        public double Temperature { get; set; }
+        public int Humidity { get; set; }
+        public double WarningAbove { get; set; }   
+        public double CriticalAbove { get; set; }  
+        public bool IsBoosting { get; set; }
+        public int BoostTicksLeft { get; set; }
+    }
+
+}
