@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Framework/idevice.cs" />
+    <Compile Include="../../Framework/Isensor.cs" />
+    <Compile Include="../Sensor.cs" />
+    <Compile Include="../GPSLocation.cs" />
+    <Compile Include="../GPSSensor.cs" />
+  </ItemGroup>
+</Project>
