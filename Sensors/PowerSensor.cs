@@ -6,8 +6,14 @@ using Scada.Core.Message;
 
 namespace ColdStorage.Sensors
 {
+    /// <summary>Severity derived from supply availability and consumption relative to peak power.</summary>
     public enum PowerMonitoringStatus { Normal, Warning, Critical }
 
+    /// <summary>Monitors power consumption and supply outages using manual readings or looping simulation.</summary>
+    /// <remarks>
+    /// Consumption above 90 percent of peak power produces a warning. An explicit outage
+    /// takes priority and produces critical status, with one alarm per continuous outage.
+    /// </remarks>
     public class PowerSensor : global::Sensor, ISensor
     {
         private readonly IMessageBus? _messageBus;
@@ -15,6 +21,13 @@ namespace ColdStorage.Sensors
         private int _index;
         private bool _outageAlarmRaised;
 
+        /// <summary>Creates a manual sensor and calculates its initial monitoring status.</summary>
+        /// <param name="id">Nonblank sensor identifier.</param>
+        /// <param name="name">Nonblank display name.</param>
+        /// <param name="peakPower">Finite, positive reference power in watts used for the warning threshold.</param>
+        /// <param name="initialReading">Initial validated power and supply measurement.</param>
+        /// <param name="messageBus">Optional bus for status changes and outage alarms.</param>
+        /// <remarks>Construction emits no events; an initial outage alarm is emitted on evaluation.</remarks>
         public PowerSensor(string id, string name, double peakPower, PowerReading initialReading,
             IMessageBus? messageBus = null)
         {
@@ -31,7 +44,8 @@ namespace ColdStorage.Sensors
             MonitoringStatus = GetStatus();
         }
 
-        /// <summary>The first sample is initial; each Update advances and wraps.</summary>
+        /// <summary>Copies a nonempty sequence of power readings for looping simulation.</summary>
+        /// <remarks>The first sample is initial; each Update evaluates it before advancing and wrapping.</remarks>
         public PowerSensor(string id, string name, double peakPower, IEnumerable<PowerReading> readings,
             IMessageBus? messageBus = null)
             : this(id, name, peakPower, Snapshot(readings), messageBus) { }
@@ -64,6 +78,8 @@ namespace ColdStorage.Sensors
         public event EventHandler? MonitoringStatusChanged;
         public event EventHandler? AlarmTriggered;
 
+        /// <summary>Evaluates a supplied reading, then emits ReadingChanged if its value changed.</summary>
+        /// <remarks>Even an identical reading is evaluated so an unreported initial outage can trigger its alarm.</remarks>
         public void SetReading(PowerReading reading)
         {
             ArgumentNullException.ThrowIfNull(reading);
@@ -83,6 +99,7 @@ namespace ColdStorage.Sensors
             SetReading(_playback[_index]);
         }
 
+        // Exactly 90 percent remains normal; only consumption strictly above the threshold warns.
         private PowerMonitoringStatus GetStatus() => SupplyStatus == PowerSupplyStatus.Outage
             ? PowerMonitoringStatus.Critical
             : CurrentValue > PeakPower * 0.9 ? PowerMonitoringStatus.Warning : PowerMonitoringStatus.Normal;
@@ -91,6 +108,7 @@ namespace ColdStorage.Sensors
         {
             PowerMonitoringStatus status = GetStatus();
             bool alarm = SupplyStatus == PowerSupplyStatus.Outage && !_outageAlarmRaised;
+            // An available-supply reading rearms the latch for the next outage.
             _outageAlarmRaised = SupplyStatus == PowerSupplyStatus.Outage;
             if (MonitoringStatus != status)
             {
@@ -105,6 +123,7 @@ namespace ColdStorage.Sensors
             }
         }
 
+        // Copy and validate once so playback remains stable if the source collection changes.
         private static PowerReading[] Snapshot(IEnumerable<PowerReading> readings)
         {
             ArgumentNullException.ThrowIfNull(readings);

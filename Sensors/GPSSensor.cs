@@ -5,12 +5,17 @@ using ColdStorage.Framework;
 
 namespace ColdStorage.Sensors
 {
-    /// <summary>Manual or looping simulated GPS and cargo locations.</summary>
+    /// <summary>Exposes a GPS position and optional cargo address from manual readings or looping simulation.</summary>
+    /// <remarks>Locations use value equality, so an identical reading does not emit ReadingChanged.</remarks>
     public class GPSSensor : global::Sensor, ISensor
     {
         private readonly GPSLocation[]? _playback;
         private int _index;
 
+        /// <summary>Creates a manual sensor that retains its initial location until SetReading is called.</summary>
+        /// <param name="id">Nonblank sensor identifier.</param>
+        /// <param name="name">Nonblank display name.</param>
+        /// <param name="initialLocation">Validated initial position and optional cargo address.</param>
         public GPSSensor(string id, string name, GPSLocation initialLocation)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(id);
@@ -21,7 +26,8 @@ namespace ColdStorage.Sensors
             CurrentLocation = initialLocation;
         }
 
-        /// <summary>The first sample is initial; each Update advances and wraps.</summary>
+        /// <summary>Copies a nonempty sequence of locations for looping simulation.</summary>
+        /// <remarks>The first sample is initial; each Update advances and wraps back to the first sample.</remarks>
         public GPSSensor(string id, string name, IEnumerable<GPSLocation> readings)
             : this(id, name, Snapshot(readings)) { }
 
@@ -42,6 +48,8 @@ namespace ColdStorage.Sensors
 
         public event EventHandler? ReadingChanged;
 
+        /// <summary>Replaces the location and notifies subscribers only when its value changes.</summary>
+        /// <remarks>In playback mode this does not move the playback index; the next Update resumes the sequence.</remarks>
         public void SetReading(GPSLocation location)
         {
             ArgumentNullException.ThrowIfNull(location);
@@ -58,6 +66,7 @@ namespace ColdStorage.Sensors
             SetReading(_playback[_index]);
         }
 
+        // Materialize once to isolate playback from later changes to the source collection.
         private static GPSLocation[] Snapshot(IEnumerable<GPSLocation> readings)
         {
             ArgumentNullException.ThrowIfNull(readings);
