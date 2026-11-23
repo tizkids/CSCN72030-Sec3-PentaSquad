@@ -1,0 +1,32 @@
+@page "/Controls"
+@rendermode InteractiveServer
+
+<PageTitle>Controls</PageTitle>
+
+<h1>Control Panel</h1>
+@foreach (var room in rooms)
+{
+    <h2>@room.Name</h2>
+}
+<p>Generator: @generatorState</p>
+@code {
+    private class RoomControls
+    {
+        public string Name { get; set; } = "";
+        public bool IsBoosting { get; set; }       // 壓縮機加強中？
+        public bool CompressorFaulty { get; set; } // 壓縮機故障？
+        public bool DefrostActive { get; set; }    // 除霜中？
+        public bool DoorLocked { get; set; }       // 門鎖上？
+        public bool FanHigh { get; set; }          // 風扇高速？
+    }
+
+    private List<RoomControls> rooms = new()
+    {
+        new RoomControls { Name = "Frozen", DoorLocked = true },
+        new RoomControls { Name = "Chilled", DoorLocked = true },
+        new RoomControls { Name = "Deep Freeze", DoorLocked = true },
+    };
+
+    private string generatorState = "Standby";   // Standby / Running
+    private bool generatorFaulty = false;
+}
