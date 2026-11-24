@@ -1,0 +1,137 @@
+@page "/Controls"
+@rendermode InteractiveServer
+
+<PageTitle>Controls</PageTitle>
+
+<h1>Control Panel</h1>
+@if (errorMessage != null)
+{
+    <div class="error-box">@errorMessage</div>
+}
+<div class="room-grid">
+    @foreach (var room in rooms)
+    {
+        <div class="room-card control-card">
+            <h2>@room.Name</h2>
+            <div class="control-row">
+                <span>Compressor: @(room.CompressorFaulty ? "Faulty" : room.IsBoosting ? "Boosting" : "Normal")</span>
+                <button @onclick="() => ToggleBoost(room)">@(room.IsBoosting ? "Stop Boost" : "Start Boost")</button>
+            </div>
+            <div class="control-row">
+                <span>Defrost: @(room.DefrostActive ? "Active" : "Inactive")</span>
+                <button @onclick="() => ToggleDefrost(room)">@(room.DefrostActive ? "Stop Defrost" : "Start Defrost")</button>
+            </div>
+            <div class="control-row">
+                <span>Door: @(room.DoorLocked ? "Locked" : "Unlocked")</span>
+                <button @onclick="() => ToggleDoor(room)">@(room.DoorLocked ? "Unlock" : "Lock")</button>
+            </div>
+            <div class="control-row">
+                <span>Fan: @(room.FanHigh ? "High" : "Low")</span>
+                <button @onclick="() => ToggleFan(room)">@(room.FanHigh ? "Switch to Low" : "Switch to High")</button>
+            </div>
+            <div class="control-row">
+                <span>Compressor: @(room.CompressorFaulty ? "Faulty" : "Normal")</span>
+                <button @onclick="() => room.CompressorFaulty = !room.CompressorFaulty">
+                    @(room.CompressorFaulty ? "Repair Compressor" : "Simulate Fault")
+                </button>
+            </div>
+            
+        </div>
+    }
+       
+
+    <div class="room-card control-card">
+        <h2>Backup Generator</h2>
+        <p>Status: @generatorState</p>
+        <button @onclick="ToggleGenerator">@(generatorState == "Standby" ? "Start" : "Stop")</button>
+        <button @onclick="() => generatorFaulty = !generatorFaulty">
+            @(generatorFaulty ? "Clear Fault" : "Simulate Fault")
+        </button>
+        @if (generatorFaulty)
+        {
+            <p class="error">Generator is faulty!</p>
+        }
+    </div>
+     
+</div>
+<h2>Operator Log</h2>
+            <ul>
+                @foreach (var entry in actionLog)
+                {
+                    <li>@entry</li>
+                }
+            </ul>
+@code {
+    private class RoomControls
+    {
+        public string Name { get; set; } = "";
+        public string Description { get; set; } = "";
+        public bool IsBoosting { get; set; }       // 壓縮機加強中？
+        public bool CompressorFaulty { get; set; } // 壓縮機故障？
+        public bool DefrostActive { get; set; }    // 除霜中？
+        public bool DoorLocked { get; set; }       // 門鎖上？
+        public bool FanHigh { get; set; }          // 風扇高速？
+        
+    }
+
+    private List<RoomControls> rooms = new()
+    {
+        new RoomControls { Name = "Frozen", DoorLocked = true },
+        new RoomControls { Name = "Chilled", DoorLocked = true },
+        new RoomControls { Name = "Deep Freeze", DoorLocked = true },
+    };
+
+    private string generatorState = "Standby";   // Standby / Running
+    private bool generatorFaulty = false;
+    private string? errorMessage;
+    private List<string> actionLog = new();
+
+    private void Log(string message)
+    {
+        actionLog.Insert(0, $"{DateTime.Now:HH:mm:ss}  {message}");
+    }
+
+    private void ToggleDoor(RoomControls room)
+    {
+        room.DoorLocked = !room.DoorLocked;
+        Log($"{room.Name} door {(room.DoorLocked ? "locked" : "unlocked")}");
+    }
+
+    private void ToggleBoost(RoomControls room)
+    {
+        if (room.CompressorFaulty)
+        {
+            errorMessage = $"Cannot boost {room.Name}: compressor is faulty";
+            Log(errorMessage);
+            return;
+        }
+        errorMessage = null;
+        room.IsBoosting = !room.IsBoosting;
+        Log($"{room.Name} compressor {(room.IsBoosting ? "boosted" : "boost stopped")}");
+    }
+
+    private void ToggleDefrost(RoomControls room)
+    {
+        room.DefrostActive = !room.DefrostActive;
+        Log($"{room.Name} defrost {(room.DefrostActive ? "started" : "stopped")}");
+    }
+
+    private void ToggleFan(RoomControls room)
+    {
+        room.FanHigh = !room.FanHigh;
+        Log($"{room.Name} fan {(room.FanHigh ? "set to high" : "set to low")}");
+    }
+
+    private void ToggleGenerator()
+    {
+        if (generatorFaulty)
+        {
+            errorMessage = "Cannot change generator state: generator is faulty";
+            Log("Generator is faulty");
+            return;
+        }
+        errorMessage = null;
+        generatorState = generatorState == "Standby" ? "Running" : "Standby";
+        Log($"Generator {(generatorState == "Running" ? "started" : "stopped")}");
+    }
+}
