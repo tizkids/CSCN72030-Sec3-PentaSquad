@@ -1,19 +1,17 @@
+using System;
 using System.Collections.Generic;
-using Scada.Core.Message; // <-- Your teammate's namespace
+using System.Linq;
+using Scada.Core.Message;
 
 namespace ColdStorage.Inventory
 {
     public class InventoryManager
     {
         private readonly Dictionary<string, List<Pallet>> _zoneInventory = new();
-
-        // The Message Bus
         private readonly IMessageBus? _messageBus;
 
-        // Default constructor (for unit tests)
         public InventoryManager() { }
 
-        // Constructor with Bus
         public InventoryManager(IMessageBus messageBus)
         {
             _messageBus = messageBus;
@@ -32,10 +30,7 @@ namespace ColdStorage.Inventory
             if (!_zoneInventory.ContainsKey(zoneId)) return false;
 
             _zoneInventory[zoneId].Add(pallet);
-
-            // Publish to teammate's bus using string event
             _messageBus?.Publish("PalletAdded", new { ZoneId = zoneId, Pallet = pallet });
-
             return true;
         }
 
@@ -49,6 +44,38 @@ namespace ColdStorage.Inventory
             return _zoneInventory.ContainsKey(zoneId)
                 ? _zoneInventory[zoneId]
                 : new List<Pallet>();
+        }
+
+        public bool MovePallet(string palletId, string fromZoneId, string toZoneId)
+        {
+            if (!_zoneInventory.ContainsKey(fromZoneId) || !_zoneInventory.ContainsKey(toZoneId))
+                return false;
+
+            var pallet = _zoneInventory[fromZoneId].FirstOrDefault(p => p.PalletId == palletId);
+            if (pallet == null) return false;
+
+            _zoneInventory[fromZoneId].Remove(pallet);
+            _zoneInventory[toZoneId].Add(pallet);
+
+            var movement = new MovementEvent(palletId, fromZoneId, toZoneId);
+            _messageBus?.Publish("PalletMoved", movement);
+
+            return true;
+        }
+
+        public void CheckStockLevels(string zoneId, int threshold)
+        {
+            int count = GetPalletCount(zoneId);
+
+            if (count < threshold)
+            {
+                _messageBus?.Publish("LowStockAlarm", new
+                {
+                    ZoneId = zoneId,
+                    CurrentCount = count,
+                    Threshold = threshold
+                });
+            }
         }
     }
 }
