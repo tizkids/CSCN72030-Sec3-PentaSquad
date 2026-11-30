@@ -16,21 +16,26 @@ else
 {
     <table class="table">
         <thead>
-            <tr><th>Severity</th><th>Source</th><th>Details</th><th>Time</th>
+            <tr><th>Severity</th><th>Source</th><th>Details</th><th>Time</th><th></th>
 
             </tr>
         </thead>
     
         <tbody>
+    
             @foreach (var alarm in alarms)
             {
-                <tr>
-                    <td>@alarm.Severity</td>
+                <tr class="@GetRowClass(alarm.Severity)">
+                    <td>@GetSeverityText(alarm.Severity)</td>
                     <td>@alarm.Source</td>
                     <td>@alarm.Details</td>
                     <td>@alarm.Timestamp.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</td>
+                    <td>
+                        <button class="btn btn-sm btn-success" @onclick="() => Acknowledge(alarm.AlarmId)">Acknowledge</button>
+                    </td>
                 </tr>
             }
+
         </tbody>
     </table>
 }
@@ -52,12 +57,30 @@ else
 
     private void RaiseTestAlarm()
     {
-        AlarmManager.Raise("Test", "This is a test alarm", 1);
+        AlarmManager.Raise("Test", "This is a test alarm", 3);
     }
 
     public void Dispose()
     {
         Bus.Unsubscribe("AlarmRaised", OnAlarmChanged);
         Bus.Unsubscribe("AlarmAcknowledged", OnAlarmChanged);
+    }
+    private string GetRowClass(int severity) => severity switch
+    {
+        3 => "table-danger",
+        2 => "table-warning",
+        _ => "table-info"
+    };
+
+    private string GetSeverityText(int severity) => severity switch
+    {
+        3 => "High",
+        2 => "Medium",
+        _ => "Low"
+    };
+
+    private void Acknowledge(string alarmId)
+    {
+        AlarmManager.Acknowledge(alarmId);
     }
 }
