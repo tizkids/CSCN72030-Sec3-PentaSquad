@@ -1,12 +1,17 @@
 using Dashboard.Components;
+using Scada.Core.Message;
+using ColdStorage.Managers;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+builder.Services.AddSingleton<IMessageBus, MessageBus>();
+builder.Services.AddSingleton<AlarmManager>();
 
 var app = builder.Build();
+app.Services.GetRequiredService<AlarmManager>(); // create AlarmManager
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())

@@ -1,5 +1,7 @@
 @page "/Controls"
 @rendermode InteractiveServer
+@using Scada.Core.Message
+@inject IMessageBus Bus
 
 <PageTitle>Controls</PageTitle>
 
@@ -44,7 +46,7 @@
         <h2>Backup Generator</h2>
         <p>Status: @generatorState</p>
         <button @onclick="ToggleGenerator">@(generatorState == "Standby" ? "Start" : "Stop")</button>
-        <button @onclick="() => generatorFaulty = !generatorFaulty">
+        <button @onclick="ToggleGeneratorFault">
             @(generatorFaulty ? "Clear Fault" : "Simulate Fault")
         </button>
         @if (generatorFaulty)
@@ -133,5 +135,19 @@
         errorMessage = null;
         generatorState = generatorState == "Standby" ? "Running" : "Standby";
         Log($"Generator {(generatorState == "Running" ? "started" : "stopped")}");
+    }
+    private void ToggleGeneratorFault()
+    {
+        generatorFaulty = !generatorFaulty;
+
+        if (generatorFaulty)
+        {
+            Log("Generator fault detected");
+            Bus.Publish("GeneratorFaultAlarm", "Backup generator fault");
+        }
+        else
+        {
+            Log("Generator fault cleared");
+        }
     }
 }
