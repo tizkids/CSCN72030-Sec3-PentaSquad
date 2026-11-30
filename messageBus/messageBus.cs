@@ -9,18 +9,18 @@ namespace Scada.Core.Message
     public class MessageBus : IMessageBus
     {
         private readonly Dictionary<string, Action<object>> _subscribers = new();
-        private readonly object _lock = new();
+        private readonly object _lock = new(); // Lock object for thread safety
         
 
         public void Subscribe(string eventName, Action<object> listener)
         {
             lock (_lock)
             {
-                if (!_subscribers.ContainsKey(eventName))
+                if (!_subscribers.ContainsKey(eventName))// If the event is not already subscribed to 
                 {
-                    _subscribers[eventName] = delegate { };
+                    _subscribers[eventName] = delegate { };// Initialize with an empty delegate to avoid null checks later
                 }
-                _subscribers[eventName] += listener;
+                _subscribers[eventName] += listener; // Add the listener to the event's invocation list 
             }
         }
         public void Publish(string eventName, object data) 
