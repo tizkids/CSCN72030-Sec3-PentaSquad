@@ -13,6 +13,10 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Managers", "Managers", "{5E
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ColdStorage.Managers", "Managers\ColdStorage.Managers.csproj", "{87C1D419-18F4-4598-96AB-BF98A41C722E}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Storage", "Storage", "{2F2B95E5-6225-D1F4-CACB-8A4C26993FF3}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ColdStorage.Storage", "Storage\ColdStorage.Storage.csproj", "{B0FA5B32-14D4-48CA-9846-381BE35C472E}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -59,6 +63,18 @@ Global
 		{87C1D419-18F4-4598-96AB-BF98A41C722E}.Release|x64.Build.0 = Release|Any CPU
 		{87C1D419-18F4-4598-96AB-BF98A41C722E}.Release|x86.ActiveCfg = Release|Any CPU
 		{87C1D419-18F4-4598-96AB-BF98A41C722E}.Release|x86.Build.0 = Release|Any CPU
+		{B0FA5B32-14D4-48CA-9846-381BE35C472E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B0FA5B32-14D4-48CA-9846-381BE35C472E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B0FA5B32-14D4-48CA-9846-381BE35C472E}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{B0FA5B32-14D4-48CA-9846-381BE35C472E}.Debug|x64.Build.0 = Debug|Any CPU
+		{B0FA5B32-14D4-48CA-9846-381BE35C472E}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{B0FA5B32-14D4-48CA-9846-381BE35C472E}.Debug|x86.Build.0 = Debug|Any CPU
+		{B0FA5B32-14D4-48CA-9846-381BE35C472E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B0FA5B32-14D4-48CA-9846-381BE35C472E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B0FA5B32-14D4-48CA-9846-381BE35C472E}.Release|x64.ActiveCfg = Release|Any CPU
+		{B0FA5B32-14D4-48CA-9846-381BE35C472E}.Release|x64.Build.0 = Release|Any CPU
+		{B0FA5B32-14D4-48CA-9846-381BE35C472E}.Release|x86.ActiveCfg = Release|Any CPU
+		{B0FA5B32-14D4-48CA-9846-381BE35C472E}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -66,5 +82,6 @@ Global
 	GlobalSection(NestedProjects) = preSolution
 		{E49822B3-19C7-4D3D-A9FA-8C79782A9FAA} = {11539FD7-2078-072B-F715-6C4B546628D6}
 		{87C1D419-18F4-4598-96AB-BF98A41C722E} = {5E218D4A-BB3E-EA3B-A91E-3FDDF2C06FEB}
+		{B0FA5B32-14D4-48CA-9846-381BE35C472E} = {2F2B95E5-6225-D1F4-CACB-8A4C26993FF3}
 	EndGlobalSection
 EndGlobal
