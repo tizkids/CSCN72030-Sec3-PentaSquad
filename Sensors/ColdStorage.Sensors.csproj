@@ -10,5 +10,7 @@
     <!-- Share interface types with the dashboard instead of compiling local copies. -->
     <ProjectReference Include="../Framework/ColdStorage.Framework.csproj" />
     <ProjectReference Include="../messageBus/ColdStorage.MessageBus.csproj" />
+    <!-- Storage owns TelemetryData; do not compile telemetryData.cs again here. -->
+    <ProjectReference Include="../Storage/ColdStorage.Storage.csproj" />
   </ItemGroup>
 </Project>
