@@ -14,4 +14,3 @@
     <Compile Include="EnvironmentSensorTests.cs" />
   </ItemGroup>
 </Project>
-
