@@ -28,7 +28,7 @@ namespace ColdStorage.Devices
             Runtime = 0.0;
             _messageBus = messageBus;
 
-            _messageBus?.Subscribe("PowerOutageDetected", _ => Start());
+            _messageBus?.Subscribe("PowerAlarmTriggered", _ => Start());
 
             _messageBus?.Subscribe("StartGeneratorCommand", _ => Start());
         }
@@ -46,10 +46,7 @@ namespace ColdStorage.Devices
 
             if (IsFaulty || Fuel <= 0)
             {
-                IsFaulty = true;
-                Console.WriteLine($"[{Name}] Generator cannot start. It is faulty or out of fuel.");
-                _messageBus?.Publish("GeneratorFaultAlarm", new { GeneratorId = Id, Message = $"{Name} failed to start (faulty or 0% fuel).", Timestamp = DateTime.UtcNow });
-                
+                Fail($"{Name} failed to start (faulty or 0% fuel).");
                 return;
             }
 
@@ -83,29 +80,30 @@ namespace ColdStorage.Devices
                 if (Fuel <= 0)
                 {
                     Fuel = 0;
-                    IsActive = false;
-                    SetFault(true);
-                    Stop();
-                    Console.WriteLine($"[{Name}] Generator has run out of fuel and stopped.");
-                    _messageBus?.Publish("GeneratorFaultAlarm", new { GeneratorId = Id, Message = $"{Name} ran out of fuel.", Timestamp = DateTime.UtcNow });
+                    Fail($"{Name} ran out of fuel.");
                 }
             }
         }
 
         public void SetFault(bool isFaulty)
         {
-            IsFaulty = isFaulty;
             if (isFaulty)
             {
-                IsActive = false;
-                Console.WriteLine($"[{Name}] Generator is now marked as FAULTY.");
-                _messageBus?.Publish("GeneratorFaultAlarm", new { GeneratorId = Id, Message = $"{Name} is marked as faulty.", Timestamp = DateTime.UtcNow });
+                Fail($"{Name} is marked as faulty.");
             }
             else
             {
+                IsFaulty = false;
                 Console.WriteLine($"[{Name}] Generator fault cleared.");
                 _messageBus?.Publish("GeneratorFaultCleared", new { GeneratorId = Id, Message = $"{Name} fault cleared.", Timestamp = DateTime.UtcNow });
             }
+        }
+
+        private void Fail(string message)
+        {
+            Stop();
+            IsFaulty = true;
+            _messageBus?.Publish("GeneratorFaultAlarm", new { GeneratorId = Id, Message = message, Timestamp = DateTime.UtcNow });
         }
     }
 }
