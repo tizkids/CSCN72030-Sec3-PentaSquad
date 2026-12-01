@@ -2,27 +2,6 @@ using System.Collections.Generic;
 using System.Linq;
 using Scada.Core.Message; // <-- Your teammate's namespace
 
-namespace ColdStorage.Framework
-{
-    public interface IDevice
-    {
-        string Id { get; }
-        string Name { get; }
-    }
-
-    public interface ISensor : IDevice
-    {
-        double CurrentValue { get; }
-        void Update();
-    }
-
-    public interface IActuator : IDevice
-    {
-        bool IsActive { get; }
-        void Start();
-        void Stop();
-    }
-}
 
 namespace ColdStorage.Zones
 {
