@@ -69,12 +69,8 @@ namespace ColdStorage.Inventory
 
             if (count < threshold)
             {
-                _messageBus?.Publish("LowStockAlarm", new
-                {
-                    ZoneId = zoneId,
-                    CurrentCount = count,
-                    Threshold = threshold
-                });
+                _messageBus?.Publish("LowStockAlarm",
+                    $"{zoneId} has {count} pallets (minimum {threshold}).");
             }
         }
     }
