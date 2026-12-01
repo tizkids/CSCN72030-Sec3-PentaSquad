@@ -7,13 +7,12 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../Sensors/Door/ColdStorage.Door.csproj" />
+    <ProjectReference Include="../../Sensors/ColdStorage.Sensors.csproj" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.1" PrivateAssets="all" />
     <Compile Include="DoorLockTests.cs" />
-    <Compile Include="../../Framework/Iactuator.cs" />
+    <!-- Keep the actuator source here until K1 moves it into its own project. -->
     <Compile Include="../../Devices/DoorLock.cs" />
-    <Compile Include="../../messageBus/messageBus.cs" />
   </ItemGroup>
 </Project>

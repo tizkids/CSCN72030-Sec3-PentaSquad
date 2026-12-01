@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Compile all sensor sources into one assembly, excluding nested build output. -->
+    <Compile Include="*.cs" />
+    <!-- Share interface types with the dashboard instead of compiling local copies. -->
+    <ProjectReference Include="../Framework/ColdStorage.Framework.csproj" />
+    <ProjectReference Include="../messageBus/ColdStorage.MessageBus.csproj" />
+  </ItemGroup>
+</Project>
