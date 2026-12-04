@@ -33,7 +33,7 @@
             </div>
             <div class="control-row">
                 <span>Compressor: @(room.CompressorFaulty ? "Faulty" : "Normal")</span>
-                <button @onclick="() => room.CompressorFaulty = !room.CompressorFaulty">
+                <button @onclick="() => ToggleCompressorFault(room)">
                     @(room.CompressorFaulty ? "Repair Compressor" : "Simulate Fault")
                 </button>
             </div>
@@ -142,12 +142,26 @@
 
         if (generatorFaulty)
         {
+            generatorState = "Standby";
             Log("Generator fault detected");
             Bus.Publish("GeneratorFaultAlarm", "Backup generator fault");
         }
         else
         {
             Log("Generator fault cleared");
+        }
+    }
+    private void ToggleCompressorFault(RoomControls room)
+    {
+        room.CompressorFaulty = !room.CompressorFaulty;
+        if (room.CompressorFaulty)
+        {
+            room.IsBoosting = false;
+            Log($"{room.Name} compressor fault");
+        }
+        else
+        {
+            Log($"{room.Name} compressor repaired");
         }
     }
 }
