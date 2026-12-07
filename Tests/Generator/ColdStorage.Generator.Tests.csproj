@@ -14,5 +14,6 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.1" PrivateAssets="all" />
     <Compile Include="GeneratorTests.cs" />
     <Compile Include="../../Devices/generator.cs" />
+    <Compile Include="../../telemetry/telemetryData.cs" />
   </ItemGroup>
 </Project>
