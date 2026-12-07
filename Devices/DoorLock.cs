@@ -20,6 +20,7 @@ namespace ColdStorage.Devices
             _door = door;
             _messageBus = messageBus;
             _door.ReadingChanged += OnDoorReadingChanged;
+            _messageBus?.Subscribe("DoorCloseRequested", OnDoorCloseRequested);
         }
 
         public string Id { get; }
@@ -60,6 +61,12 @@ namespace ColdStorage.Devices
         public void Start() => Lock();
 
         public void Stop() => Unlock();
+
+        // Closes this lock's own door when its sensor asks after 5 minutes open (US-3). It doesn't lock it.
+        private void OnDoorCloseRequested(object data)
+        {
+            if (ReferenceEquals(data, _door)) _door.SetReading(DoorState.Closed);
+        }
 
         private void OnDoorReadingChanged(object? sender, EventArgs e)
         {
