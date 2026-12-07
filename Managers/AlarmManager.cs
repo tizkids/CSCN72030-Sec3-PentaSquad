@@ -21,8 +21,9 @@ namespace ColdStorage.Managers
         private readonly object _lock = new();
         public AlarmManager(IMessageBus messageBus)
         {
+            ArgumentNullException.ThrowIfNull(messageBus);
             _messageBus = messageBus;
-            _messageBus.Subscribe("GeneratorFaultAlarm", data => Raise("Generator", data?.ToString() ?? "Generator fault", 3));
+            _messageBus.Subscribe("GeneratorFaultAlarm", OnGeneratorFault);
         }
 
         public AlarmItem Raise(string source, string details, int severity)
@@ -68,5 +69,21 @@ namespace ColdStorage.Managers
                     .ToList();
             }
         }
+
+        private void OnGeneratorFault(object data)
+        {
+            if (data is string message)
+            {
+                Raise("Generator", message, 3);
+                return;
+            }
+
+            string source = ReadStringProperty(data, "GeneratorId") ?? "Generator";
+            string details = ReadStringProperty(data, "Message") ?? "Generator fault";
+            Raise(source, details, 3);
+        }
+
+        private static string? ReadStringProperty(object? data, string propertyName) =>
+            data?.GetType().GetProperty(propertyName)?.GetValue(data) as string;
     }
 }
