@@ -63,8 +63,8 @@
     }
     private string GetStatus(Room room)
     {
-        if (room.Temperature > room.CriticalAbove) return "critical";
-        if (room.Temperature > room.WarningAbove) return "warning";
+        if (room.Temperature >= room.CriticalAbove) return "critical";
+        if (room.Temperature >= room.WarningAbove) return "warning";
         return "normal";
     }
     private List<Room> rooms = new()
