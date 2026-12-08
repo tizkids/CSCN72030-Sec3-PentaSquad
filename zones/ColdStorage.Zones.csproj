@@ -5,6 +5,6 @@
 	</PropertyGroup>
 	<ItemGroup>
 		<ProjectReference Include="..\Framework\ColdStorage.Framework.csproj" />
-		<ProjectReference Include="..\MessageBus\ColdStorage.MessageBus.csproj" />
+		<ProjectReference Include="..\messageBus\ColdStorage.MessageBus.csproj" />
 	</ItemGroup>
 </Project>
