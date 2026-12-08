@@ -1,8 +1,10 @@
 @page "/Controls"
 @rendermode InteractiveServer
-@using ColdStorage.Devices
-@implements IAsyncDisposable
-@inject Generator Generator
+@using ColdStorage.Sensors
+@using ColdStorage.Storage
+@inject ColdStoragePlant Plant
+@inject IEventStore EventStore
+@implements IDisposable
 
 <PageTitle>Controls</PageTitle>
 
@@ -12,182 +14,106 @@
     <div class="error-box">@errorMessage</div>
 }
 <div class="room-grid">
-    @foreach (var room in rooms)
+    @foreach (var room in Plant.Rooms)
     {
+        var id = room.Settings.Id;
+        var doorOpen = room.Door.State == DoorState.Open;
         <div class="room-card control-card">
-            <h2>@room.Name</h2>
+            <h2>@room.Settings.Name</h2>
             <div class="control-row">
-                <span>Compressor: @(room.CompressorFaulty ? "Faulty" : room.IsBoosting ? "Boosting" : "Normal")</span>
-                <button @onclick="() => ToggleBoost(room)">@(room.IsBoosting ? "Stop Boost" : "Start Boost")</button>
+                <span>Compressor: @room.CompressorStatus</span>
+                <button @onclick="() => Run(room.IsBoosting ? Plant.StopBoost(id) : Plant.Boost(id))">
+                    @(room.IsBoosting ? "Stop Boost" : "Start Boost")
+                </button>
             </div>
             <div class="control-row">
-                <span>Defrost: @(room.DefrostActive ? "Active" : "Inactive")</span>
-                <button @onclick="() => ToggleDefrost(room)">@(room.DefrostActive ? "Stop Defrost" : "Start Defrost")</button>
+                <span>Defrost: @(room.Defrost.IsActive ? "Active" : "Inactive")</span>
+                <button @onclick="() => Run(Plant.SetDefrost(id, !room.Defrost.IsActive))">
+                    @(room.Defrost.IsActive ? "Stop Defrost" : "Start Defrost")
+                </button>
             </div>
             <div class="control-row">
-                <span>Door: @(room.DoorLocked ? "Locked" : "Unlocked")</span>
-                <button @onclick="() => ToggleDoor(room)">@(room.DoorLocked ? "Unlock" : "Lock")</button>
+                <span>Door lock: @(room.DoorLock.IsLocked ? "Locked" : "Unlocked")</span>
+                <button @onclick="() => Run(Plant.SetDoorLocked(id, !room.DoorLock.IsLocked))">
+                    @(room.DoorLock.IsLocked ? "Unlock" : "Lock")
+                </button>
             </div>
             <div class="control-row">
-                <span>Fan: @(room.FanHigh ? "High" : "Low")</span>
-                <button @onclick="() => ToggleFan(room)">@(room.FanHigh ? "Switch to Low" : "Switch to High")</button>
+                <span>Door: @(doorOpen ? $"Open {room.Door.OpenDuration:mm\\:ss}" : "Closed")</span>
+                <button @onclick="() => Run(Plant.SetDoorOpen(id, !doorOpen))">
+                    @(doorOpen ? "Close Door" : "Open Door")
+                </button>
             </div>
             <div class="control-row">
-                <span>Compressor: @(room.CompressorFaulty ? "Faulty" : "Normal")</span>
-                <button @onclick="() => ToggleCompressorFault(room)">
+                <span>Fan: @(room.Fan.IsActive ? "On" : "Off")</span>
+                <button @onclick="() => Run(Plant.SetFan(id, !room.Fan.IsActive))">
+                    @(room.Fan.IsActive ? "Turn Off" : "Turn On")
+                </button>
+            </div>
+            <div class="control-row">
+                <span>Compressor health: @(room.CompressorFaulty ? "Faulty" : "Normal")</span>
+                <button @onclick="() => Run(Plant.SetCompressorFault(id, !room.CompressorFaulty))">
                     @(room.CompressorFaulty ? "Repair Compressor" : "Simulate Fault")
                 </button>
             </div>
-            
         </div>
     }
-       
 
     <div class="room-card control-card">
-        <h2>Backup Generator</h2>
-        <p>Status: @Generator.Status</p>
-        <p>Fuel: @Generator.Fuel.ToString("F1")%</p>
-        <p>Runtime: @Generator.Runtime.ToString("F2") hours</p>
-        <button @onclick="ToggleGenerator">@(Generator.IsActive ? "Stop" : "Start")</button>
-        <button @onclick="ToggleGeneratorFault">
-            @(Generator.IsFaulty ? "Clear Fault" : "Simulate Fault")
+        <h2>Power</h2>
+        <p>Main power: @(Plant.PowerOutage ? "Outage" : $"{Plant.Power.CurrentValue:0} W")</p>
+        <button @onclick="() => Run(Plant.SetPowerOutage(!Plant.PowerOutage))">
+            @(Plant.PowerOutage ? "Restore Power" : "Simulate Outage")
         </button>
-        @if (Generator.IsFaulty)
+        <h2>Backup Generator</h2>
+        <p>Status: @Plant.Generator.Status</p>
+        <p>Fuel: @Plant.Generator.Fuel.ToString("F1")%</p>
+        <p>Runtime: @Plant.Generator.Runtime.ToString("F2") hours</p>
+        <button @onclick="() => Run(Plant.SetGeneratorRunning(!Plant.Generator.IsActive))">
+            @(Plant.Generator.IsActive ? "Stop" : "Start")
+        </button>
+        <button @onclick="() => Run(Plant.SetGeneratorFault(!Plant.Generator.IsFaulty))">
+            @(Plant.Generator.IsFaulty ? "Clear Fault" : "Simulate Fault")
+        </button>
+        @if (Plant.Generator.IsFaulty)
         {
             <p class="error">Generator is faulty!</p>
         }
     </div>
-     
 </div>
+
 <h2>Operator Log</h2>
-            <ul>
-                @foreach (var entry in actionLog)
-                {
-                    <li>@entry</li>
-                }
-            </ul>
-@code {
-    private class RoomControls
+<p class="room-detail">The latest operator actions, saved in the database. See <a href="events">Event History</a> for everything.</p>
+<ul>
+    @foreach (var entry in operatorLog)
     {
-        public string Name { get; set; } = "";
-        public string Description { get; set; } = "";
-        public bool IsBoosting { get; set; }       // 壓縮機加強中？
-        public bool CompressorFaulty { get; set; } // 壓縮機故障？
-        public bool DefrostActive { get; set; }    // 除霜中？
-        public bool DoorLocked { get; set; }       // 門鎖上？
-        public bool FanHigh { get; set; }          // 風扇高速？
-        
+        <li>@entry.Timestamp.ToLocalTime().ToString("HH:mm:ss")  @ColdStoragePlant.Describe(entry)</li>
     }
+</ul>
 
-    private List<RoomControls> rooms = new()
-    {
-        new RoomControls { Name = "Frozen", DoorLocked = true },
-        new RoomControls { Name = "Chilled", DoorLocked = true },
-        new RoomControls { Name = "Deep Freeze", DoorLocked = true },
-    };
-
+@code {
     private string? errorMessage;
-    private List<string> actionLog = new();
-    private readonly CancellationTokenSource refreshCancellation = new();
-    private Task? refreshTask;
+    private List<EventRecord> operatorLog = new();
 
     protected override void OnInitialized()
     {
-        refreshTask = RefreshGeneratorViewAsync(refreshCancellation.Token);
+        LoadLog();
+        Plant.Changed += OnPlantChanged;
     }
 
-    private async Task RefreshGeneratorViewAsync(CancellationToken cancellationToken)
+    // Every button goes through the plant, which changes the real device and saves the action.
+    private void Run(string? error)
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
-        try
-        {
-            while (await timer.WaitForNextTickAsync(cancellationToken))
-                await InvokeAsync(StateHasChanged);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-        }
+        errorMessage = error;
+        LoadLog();
     }
 
-    private void Log(string message)
-    {
-        actionLog.Insert(0, $"{DateTime.Now:HH:mm:ss}  {message}");
-    }
+    private void LoadLog() => operatorLog = EventStore.GetRecent(100)
+        .Where(e => e.EventType == ColdStoragePlant.OperatorActionEvent)
+        .Take(10)
+        .ToList();
 
-    private void ToggleDoor(RoomControls room)
-    {
-        room.DoorLocked = !room.DoorLocked;
-        Log($"{room.Name} door {(room.DoorLocked ? "locked" : "unlocked")}");
-    }
+    private void OnPlantChanged() => InvokeAsync(StateHasChanged);
 
-    private void ToggleBoost(RoomControls room)
-    {
-        if (room.CompressorFaulty)
-        {
-            errorMessage = $"Cannot boost {room.Name}: compressor is faulty";
-            Log(errorMessage);
-            return;
-        }
-        errorMessage = null;
-        room.IsBoosting = !room.IsBoosting;
-        Log($"{room.Name} compressor {(room.IsBoosting ? "boosted" : "boost stopped")}");
-    }
-
-    private void ToggleDefrost(RoomControls room)
-    {
-        room.DefrostActive = !room.DefrostActive;
-        Log($"{room.Name} defrost {(room.DefrostActive ? "started" : "stopped")}");
-    }
-
-    private void ToggleFan(RoomControls room)
-    {
-        room.FanHigh = !room.FanHigh;
-        Log($"{room.Name} fan {(room.FanHigh ? "set to high" : "set to low")}");
-    }
-
-    private void ToggleGenerator()
-    {
-        errorMessage = null;
-        if (Generator.IsActive)
-        {
-            Generator.Stop();
-            Log("Generator stopped");
-            return;
-        }
-
-        Generator.Start();
-        Log(Generator.IsActive ? "Generator started" : "Generator could not start");
-    }
-
-    private void ToggleGeneratorFault()
-    {
-        bool settingFault = !Generator.IsFaulty;
-        Generator.SetFault(settingFault);
-        if (settingFault)
-            Log("Generator fault detected");
-        else
-            Log("Generator fault cleared");
-    }
-
-    private void ToggleCompressorFault(RoomControls room)
-    {
-        room.CompressorFaulty = !room.CompressorFaulty;
-        if (room.CompressorFaulty)
-        {
-            room.IsBoosting = false;
-            Log($"{room.Name} compressor fault");
-        }
-        else
-        {
-            Log($"{room.Name} compressor repaired");
-        }
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        refreshCancellation.Cancel();
-        if (refreshTask is not null)
-            await refreshTask;
-        refreshCancellation.Dispose();
-    }
+    public void Dispose() => Plant.Changed -= OnPlantChanged;
 }

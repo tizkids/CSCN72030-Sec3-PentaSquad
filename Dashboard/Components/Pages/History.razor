@@ -1,0 +1,140 @@
+@page "/history"
+@rendermode InteractiveServer
+@using ColdStorage.Sensors
+@using ColdStorage.Storage
+@using ScadaSystem.Core.Telemetry
+@inject ColdStoragePlant Plant
+@inject ITelemetryStore TelemetryStore
+@implements IDisposable
+
+<PageTitle>24-Hour History</PageTitle>
+
+<h1>24-Hour History</h1>
+
+<div class="toolbar">
+    <label>
+        Room
+        <select @bind="roomId" @bind:after="Load">
+            @foreach (var room in Plant.Rooms)
+            {
+                <option value="@room.Settings.Id">@room.Settings.Name</option>
+            }
+        </select>
+    </label>
+    <label>
+        Reading
+        <select @bind="metric" @bind:after="Load">
+            <option value="@TelemetryMetrics.Temperature">Temperature (°C)</option>
+            <option value="@TelemetryMetrics.Humidity">Humidity (%)</option>
+        </select>
+    </label>
+    <button class="btn btn-secondary" @onclick="Load">Refresh</button>
+</div>
+
+@if (points.Count < 2)
+{
+    <p>Not enough readings yet. The dashboard saves one every 2 seconds, so wait a few seconds and refresh.</p>
+}
+else
+{
+    <svg class="history-chart" viewBox="0 0 800 320" role="img"
+         aria-label="@Room.Settings.Name @MetricLabel over the last 24 hours">
+        @* Horizontal grid lines with value labels *@
+        @for (int i = 0; i <= 4; i++)
+        {
+            double value = minY + (maxY - minY) * i / 4;
+            <line x1="@P(Left)" x2="@P(Width - Right)" y1="@P(Y(value))" y2="@P(Y(value))" class="grid" />
+            @Label(Left - 6, Y(value) + 4, "end", value.ToString("0.0"))
+        }
+        @* Time labels every 6 hours *@
+        @for (int h = 0; h <= 24; h += 6)
+        {
+            DateTime t = start.AddHours(h);
+            @Label(X(t), Height - 8, "middle", t.ToLocalTime().ToString("HH:mm"))
+        }
+        @if (metric == TelemetryMetrics.Temperature)
+        {
+            <line x1="@P(Left)" x2="@P(Width - Right)" y1="@P(Y(Room.Settings.WarningAbove))" y2="@P(Y(Room.Settings.WarningAbove))" class="limit warning" />
+            <line x1="@P(Left)" x2="@P(Width - Right)" y1="@P(Y(Room.Settings.CriticalAbove))" y2="@P(Y(Room.Settings.CriticalAbove))" class="limit critical" />
+        }
+        <polyline class="series" points="@Polyline()" />
+    </svg>
+    <p class="room-detail">
+        @points.Count points (averaged from @readingCount readings).
+        Latest @points[^1].Value.ToString("0.0") ·
+        Min @points.Min(p => p.Value).ToString("0.0") ·
+        Max @points.Max(p => p.Value).ToString("0.0").
+        @if (metric == TelemetryMetrics.Temperature)
+        {
+            <span> Dashed lines: warning (yellow) and critical (red) limits.</span>
+        }
+    </p>
+}
+
+@code {
+    private const double Width = 800, Height = 320, Left = 50, Right = 16, Top = 16, Bottom = 32;
+    private const int MaxPoints = 300; // A day has up to 43,200 readings, so average them into buckets.
+
+    private string roomId = RoomSettings.Defaults[0].Id;
+    private string metric = TelemetryMetrics.Temperature;
+    private List<(DateTime Time, double Value)> points = new();
+    private int readingCount;
+    private DateTime start, end;
+    private double minY, maxY;
+    private System.Threading.Timer? refreshTimer;
+
+    private RoomUnit Room => Plant.FindRoom(roomId) ?? Plant.Rooms[0];
+    private string MetricLabel => metric == TelemetryMetrics.Temperature ? "temperature" : "humidity";
+    private string DeviceId => metric == TelemetryMetrics.Temperature ? Room.Settings.TemperatureId : Room.Settings.HumidityId;
+
+    protected override void OnInitialized()
+    {
+        Load();
+        // Reading a whole day is slower than a tick, so refresh every 30 seconds instead of every 2.
+        refreshTimer = new System.Threading.Timer(_ => InvokeAsync(() => { Load(); StateHasChanged(); }),
+            null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
+    }
+
+    private void Load()
+    {
+        end = DateTime.UtcNow;
+        start = end.AddHours(-24);
+        List<TelemetryData> readings = TelemetryStore.GetHistory(DeviceId, metric, start, end);
+        readingCount = readings.Count;
+
+        // Average the readings in each time bucket so the chart stays fast.
+        double bucketTicks = (end - start).Ticks / (double)MaxPoints;
+        points = readings
+            .GroupBy(r => (int)((r.Timestamp - start).Ticks / bucketTicks))
+            .OrderBy(g => g.Key)
+            .Select(g => (new DateTime(g.Max(r => r.Timestamp).Ticks, DateTimeKind.Utc), g.Average(r => r.value)))
+            .ToList();
+
+        if (points.Count == 0) return;
+        minY = points.Min(p => p.Value);
+        maxY = points.Max(p => p.Value);
+        if (metric == TelemetryMetrics.Temperature)
+        {
+            maxY = Math.Max(maxY, Room.Settings.CriticalAbove);
+            minY = Math.Min(minY, Room.Settings.Setpoint);
+        }
+        double pad = Math.Max((maxY - minY) * 0.1, 0.5);
+        minY = Math.Floor(minY - pad);
+        maxY = Math.Ceiling(maxY + pad);
+    }
+
+    private double X(DateTime t) => Left + (t - start).Ticks / (double)(end - start).Ticks * (Width - Left - Right);
+    private double Y(double v) => Top + (maxY - v) / (maxY - minY) * (Height - Top - Bottom);
+
+    private string Polyline() => string.Join(" ", points.Select(p =>
+        FormattableString.Invariant($"{X(p.Time):0.#},{Y(p.Value):0.#}")));
+
+    // SVG needs "." decimals whatever the computer's language is.
+    private static string P(double v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+
+    // Razor treats <text> as its own tag, so SVG text labels are written as markup.
+    private static MarkupString Label(double x, double y, string anchor, string text) => new(
+        $"<text x=\"{P(x)}\" y=\"{P(y)}\" text-anchor=\"{anchor}\">{System.Net.WebUtility.HtmlEncode(text)}</text>");
+
+    public void Dispose() => refreshTimer?.Dispose();
+}

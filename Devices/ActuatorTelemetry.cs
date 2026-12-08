@@ -9,13 +9,16 @@ namespace ColdStorage.Devices
     public static class ActuatorMetrics
     {
         public const string LockState = "lock_state"; // Unlocked = 0, locked = 1.
+        public const string CompressorActive = "compressor_active"; // Stopped = 0, running = 1.
+        public const string FanActive = "fan_active"; // Off = 0, on = 1.
+        public const string DefrostActive = "defrost_active"; // Inactive = 0, active = 1.
     }
 
     /// <summary>Converts supported actuators' current state into rows for the update service to save.</summary>
     public static class ActuatorTelemetry
     {
         /// <summary>Returns one row per value, with a shared UTC timestamp. Owners add a case for their actuator.</summary>
-        /// <param name="actuator">A supported actuator. Only DoorLock is mapped so far.</param>
+        /// <param name="actuator">A door lock, compressor, fan or defrost heater.</param>
         /// <param name="roomId">Stable room identifier; use the owning Zone.ZoneId when available.</param>
         /// <exception cref="NotSupportedException">The actuator has no metric mapping yet.</exception>
         public static IReadOnlyList<TelemetryData> Read(IActuator actuator, string roomId)
@@ -27,6 +30,9 @@ namespace ColdStorage.Devices
             (string Metric, double Value)[] values = actuator switch
             {
                 DoorLock doorLock => [(ActuatorMetrics.LockState, doorLock.IsLocked ? 1.0 : 0.0)],
+                Compressor compressor => [(ActuatorMetrics.CompressorActive, compressor.IsActive ? 1.0 : 0.0)],
+                Fan fan => [(ActuatorMetrics.FanActive, fan.IsActive ? 1.0 : 0.0)],
+                Defrost defrost => [(ActuatorMetrics.DefrostActive, defrost.IsActive ? 1.0 : 0.0)],
                 _ => throw new NotSupportedException($"No telemetry mapping for {actuator.GetType().Name}.")
             };
 
