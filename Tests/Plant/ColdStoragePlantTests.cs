@@ -182,6 +182,22 @@ public class ColdStoragePlantTests
     }
 
     [Fact]
+    public void UsesTheSharedGeneratorAndDoesNotSaveItsReadingsItself()
+    {
+        var bus = new MessageBus();
+        var telemetry = new MemoryTelemetryStore();
+        var generator = new Generator("Generator-01", "Backup generator", bus, roomId: "Utility");
+        using var plant = new ColdStoragePlant(bus, telemetry, new MemoryEventStore(), new AlarmManager(bus), generator);
+
+        plant.SetPowerOutage(true);
+
+        Assert.Same(generator, plant.Generator);
+        Assert.True(generator.IsActive);
+        // Generator readings go on the bus for the TelemetryRecorder in Program.cs; the plant does not save them too.
+        Assert.DoesNotContain(telemetry.Rows, r => r.DeviceId == "Generator-01");
+    }
+
+    [Fact]
     public void UnknownRoomThrows()
     {
         Assert.Throws<ArgumentException>(() => _plant.Boost("nowhere"));

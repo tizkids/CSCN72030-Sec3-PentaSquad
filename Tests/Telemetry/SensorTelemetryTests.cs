@@ -2,10 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using ColdStorage.Devices;
 using ColdStorage.Framework;
 using ColdStorage.Sensors;
 using ColdStorage.Storage;
 using Microsoft.Data.Sqlite;
+using Scada.Core.Message;
+using ScadaSystem.Core.Telemetry;
 using Xunit;
 
 public class SensorTelemetryTests
@@ -139,6 +142,35 @@ public class SensorTelemetryTests
         finally
         {
             // SQLite pools connections; release file handles before deleting this test's database.
+            SqliteConnection.ClearAllPools();
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void GeneratorTelemetryBusEventsAreSavedToSqlite()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"generator-telemetry-{Guid.NewGuid():N}.db");
+        try
+        {
+            var bus = new MessageBus();
+            var store = new SqliteTelemetryStore(path);
+            using var recorder = new TelemetryRecorder(store, bus);
+            var generator = new Generator("generator-1", "Backup generator", bus, initialFuel: 5, roomId: "Frozen");
+
+            generator.Start();
+            generator.UpdateTick(1);
+
+            Assert.Equal(0, store.GetLatest(generator.Id, "fuel_percent")?.value);
+            Assert.Equal(1, store.GetLatest(generator.Id, "runtime_hours")?.value);
+            Assert.Equal(0, store.GetLatest(generator.Id, "generator_active")?.value);
+            Assert.Equal(1, store.GetLatest(generator.Id, "generator_faulted")?.value);
+            Assert.All(
+                new[] { "fuel_percent", "runtime_hours", "generator_active", "generator_faulted" },
+                metric => Assert.Equal("Frozen", store.GetLatest(generator.Id, metric)?.RoomId));
+        }
+        finally
+        {
             SqliteConnection.ClearAllPools();
             File.Delete(path);
         }

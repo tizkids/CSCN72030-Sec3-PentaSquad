@@ -7,5 +7,6 @@
     <ProjectReference Include="../Framework/ColdStorage.Framework.csproj" />
     <ProjectReference Include="../messageBus/ColdStorage.MessageBus.csproj" />
     <ProjectReference Include="../Sensors/ColdStorage.Sensors.csproj" />
+    <ProjectReference Include="../Storage/ColdStorage.Storage.csproj" />
   </ItemGroup>
 </Project>

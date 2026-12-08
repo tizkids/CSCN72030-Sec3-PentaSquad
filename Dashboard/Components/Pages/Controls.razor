@@ -66,7 +66,9 @@
             @(Plant.PowerOutage ? "Restore Power" : "Simulate Outage")
         </button>
         <h2>Backup Generator</h2>
-        <p>Status: @Plant.Generator.Status · Fuel @Plant.Generator.Fuel.ToString("0.0") %</p>
+        <p>Status: @Plant.Generator.Status</p>
+        <p>Fuel: @Plant.Generator.Fuel.ToString("F1")%</p>
+        <p>Runtime: @Plant.Generator.Runtime.ToString("F2") hours</p>
         <button @onclick="() => Run(Plant.SetGeneratorRunning(!Plant.Generator.IsActive))">
             @(Plant.Generator.IsActive ? "Stop" : "Start")
         </button>

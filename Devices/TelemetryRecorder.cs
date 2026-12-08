@@ -3,21 +3,31 @@ using System.Collections.Generic;
 using ColdStorage.Framework;
 using ColdStorage.Sensors;
 using ColdStorage.Storage;
+using Scada.Core.Message;
 using ScadaSystem.Core.Telemetry;
 
 namespace ColdStorage.Devices
 {
     /// <summary>Saves readings from every added sensor and actuator in one call. Update the sensors before each Record.</summary>
-    public class TelemetryRecorder
+    public class TelemetryRecorder : IDisposable
     {
         private readonly ITelemetryStore _store;
         private readonly List<(string RoomId, IDevice Device)> _devices = new();
         private readonly object _lock = new();
+        private readonly IMessageBus? _messageBus;
 
         public TelemetryRecorder(ITelemetryStore store)
         {
             ArgumentNullException.ThrowIfNull(store);
             _store = store;
+        }
+
+        public TelemetryRecorder(ITelemetryStore store, IMessageBus messageBus)
+            : this(store)
+        {
+            ArgumentNullException.ThrowIfNull(messageBus);
+            _messageBus = messageBus;
+            _messageBus.Subscribe("TelemetryRecorded", OnTelemetryRecorded);
         }
 
         /// <summary>Adds a device to record. Throws if the room ID is blank, the device has no telemetry mapping, or its ID was already added.</summary>
@@ -43,6 +53,16 @@ namespace ColdStorage.Devices
             }
             foreach (TelemetryData reading in readings) _store.Save(reading);
             return readings.Count;
+        }
+
+        public void Dispose() => _messageBus?.Unsubscribe("TelemetryRecorded", OnTelemetryRecorded);
+
+        private void OnTelemetryRecorded(object data)
+        {
+            if (data is not TelemetryData reading)
+                throw new ArgumentException("TelemetryRecorded events must contain a TelemetryData payload.", nameof(data));
+
+            _store.Save(reading);
         }
 
         private static IReadOnlyList<TelemetryData> Read(string roomId, IDevice device) => device switch

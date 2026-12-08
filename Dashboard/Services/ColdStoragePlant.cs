@@ -5,7 +5,6 @@ using ColdStorage.Sensors;
 using ColdStorage.Storage;
 using ColdStorage.Zones;
 using Scada.Core.Message;
-using ScadaSystem.Core.Telemetry;
 
 namespace Dashboard.Services;
 
@@ -56,8 +55,10 @@ public sealed class RoomUnit
 }
 
 /// <summary>
-/// Creates every device, moves the simulation forward on each Tick, saves readings to SQLite,
+/// Creates every room device, moves the simulation forward on each Tick, saves readings to SQLite,
 /// and carries out operator commands. Pages read from it; PlantUpdateService calls Tick every 2 seconds.
+/// The backup generator is shared: GeneratorSimulationService runs it in real time, and the bus-subscribed
+/// TelemetryRecorder in Program.cs saves its readings.
 /// </summary>
 public sealed class ColdStoragePlant : IDisposable
 {
@@ -68,15 +69,12 @@ public sealed class ColdStoragePlant : IDisposable
 
     /// <summary>Ticks a boost lasts (5 ticks = 10 seconds).</summary>
     public const int BoostTicks = 5;
-    /// <summary>Generator hours that pass on each tick, sped up so fuel use is visible in a demo.</summary>
-    public const double GeneratorHoursPerTick = 0.1;
 
     private const double PeakPower = 10_000;
     private const double MainsVoltage = 230;
 
     private readonly object _lock = new();
     private readonly IMessageBus _bus;
-    private readonly ITelemetryStore _telemetryStore;
     private readonly AlarmManager _alarms;
     private readonly TelemetryRecorder _recorder;
     private readonly EventRecorder _eventRecorder;
@@ -84,10 +82,10 @@ public sealed class ColdStoragePlant : IDisposable
     private readonly List<(string EventName, Action<object> Handler)> _subscriptions = new();
 
     public ColdStoragePlant(IMessageBus bus, ITelemetryStore telemetryStore, IEventStore eventStore,
-        AlarmManager alarms, IEnumerable<RoomSettings>? rooms = null, Random? random = null)
+        AlarmManager alarms, Generator? generator = null, IEnumerable<RoomSettings>? rooms = null,
+        Random? random = null)
     {
         _bus = bus;
-        _telemetryStore = telemetryStore;
         _alarms = alarms;
         _random = random ?? new Random();
 
@@ -97,7 +95,7 @@ public sealed class ColdStoragePlant : IDisposable
 
         Rooms = (rooms ?? RoomSettings.Defaults).Select(settings => new RoomUnit(settings, bus)).ToList();
         Power = new PowerSensor(PowerSensorId, "Main power", PeakPower, ReadingFor(PowerSupplyStatus.Available), bus);
-        Generator = new Generator(GeneratorId, "Backup generator", bus, roomId: FacilityId);
+        Generator = generator ?? new Generator(GeneratorId, "Backup generator", bus, roomId: FacilityId);
 
         foreach (RoomUnit room in Rooms)
         {
@@ -112,9 +110,6 @@ public sealed class ColdStoragePlant : IDisposable
             room.Fan.Start();
         }
         _recorder.Add(FacilityId, Power);
-
-        // The generator sends its own readings on the bus, so save those too.
-        Subscribe("TelemetryRecorded", data => { if (data is TelemetryData reading) _telemetryStore.Save(reading); });
 
         // Turn device alarms into alarms the Alarms page shows.
         Subscribe("TemperatureAlarmTriggered", data => RaiseFor(data, "Temperature at or above the critical limit", 3));
@@ -145,7 +140,6 @@ public sealed class ColdStoragePlant : IDisposable
         {
             foreach (RoomUnit room in Rooms) Simulate(room);
             Power.SetReading(ReadingFor(Power.SupplyStatus)); // Keeps an outage, updates the load otherwise.
-            Generator.UpdateTick(GeneratorHoursPerTick);
             _recorder.Record();
         }
         Changed?.Invoke();
