@@ -4,6 +4,6 @@
 		<Nullable>enable</Nullable>
 	</PropertyGroup>
 	<ItemGroup>
-		<ProjectReference Include="..\MessageBus\ColdStorage.MessageBus.csproj" />
+		<ProjectReference Include="..\messageBus\ColdStorage.MessageBus.csproj" />
 	</ItemGroup>
 </Project>
