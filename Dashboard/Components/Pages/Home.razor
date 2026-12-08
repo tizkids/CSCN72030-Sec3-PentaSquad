@@ -1,90 +1,54 @@
 ﻿@page "/"
-
-@rendermode InteractiveServer // Enable interactive server-side rendering
+@rendermode InteractiveServer
+@inject ColdStoragePlant Plant
 @implements IDisposable
+
 <PageTitle>Cold Chain Dashboard</PageTitle>
 
 <h1>Cold Chain Dashboard</h1>
 
+@if (errorMessage != null)
+{
+    <div class="error-box">@errorMessage</div>
+}
+
 <div class="room-grid">
-    @foreach (var room in rooms)
+    @foreach (var room in Plant.Rooms)
     {
-        <div class="room-card @GetStatus(room)">
-            <h2>@room.Name</h2>
-            <p class="temp">@room.Temperature.ToString("0.0") °C</p>
-            <p>Humidity @room.Humidity %</p>
-            <button @onclick="() => Boost(room)" disabled="@room.IsBoosting">
-            @(room.IsBoosting ? "Boosting..." : "Boost Compressor")
+        <div class="room-card @room.Status">
+            <h2>@room.Settings.Name</h2>
+            <p class="temp">@room.Temperature.CurrentValue.ToString("0.0") °C</p>
+            <p>Humidity @room.Humidity.CurrentValue.ToString("0") %</p>
+            <p class="room-detail">
+                Setpoint @room.Settings.Setpoint °C ·
+                Warning ≥ @room.Settings.WarningAbove · Critical ≥ @room.Settings.CriticalAbove
+            </p>
+            <p class="room-detail">
+                Compressor: @room.CompressorStatus ·
+                Door: @(room.Door.State == ColdStorage.Sensors.DoorState.Open ? "Open" : "Closed"),
+                @(room.DoorLock.IsLocked ? "locked" : "unlocked")
+            </p>
+            <button @onclick="() => Boost(room)" disabled="@(room.IsBoosting || room.CompressorFaulty)">
+                @(room.IsBoosting ? "Boosting..." : "Boost Compressor")
             </button>
         </div>
     }
 </div>
 
+<p class="room-detail">
+    Main power: @(Plant.PowerOutage ? "OUTAGE" : $"{Plant.Power.CurrentValue:0} W") ·
+    Generator: @Plant.Generator.Status (fuel @Plant.Generator.Fuel.ToString("0.0") %)
+</p>
+
 @code {
-    private void Boost(Room room)
-    {
-        room.IsBoosting = true;
-        room.BoostTicksLeft = 5;
-    }
-    private System.Threading.Timer? timer;
-    private Random random = new();
+    private string? errorMessage;
 
-    protected override void OnInitialized()
-    {
-        timer = new System.Threading.Timer(_ => InvokeAsync(UpdateTemperatures), null, 2000, 2000);
-    }
+    protected override void OnInitialized() => Plant.Changed += OnPlantChanged;
 
-    private void UpdateTemperatures()
-    {
-        foreach (var room in rooms)
-        {
-            double change;
-            if(room.IsBoosting)
-            {
-                change = -0.5;
-                room.BoostTicksLeft--;
-                if(room.BoostTicksLeft == 0)
-                {
-                    room.IsBoosting = false;
-                }
-            }
-            else
-            {
-                change = random.NextDouble()-0.5;
-            }
-            room.Temperature = Math.Round(room.Temperature + change, 1);
-        }
-        StateHasChanged();
-    }
+    // Readings come from the real devices; PlantUpdateService updates them every 2 seconds.
+    private void OnPlantChanged() => InvokeAsync(StateHasChanged);
 
-    public void Dispose()
-    {
-        timer?.Dispose();
-    }
-    private string GetStatus(Room room)
-    {
-        if (room.Temperature >= room.CriticalAbove) return "critical";
-        if (room.Temperature >= room.WarningAbove) return "warning";
-        return "normal";
-    }
-    private List<Room> rooms = new()
-    {
-        new Room { Name = "Frozen", Temperature = -16.2, Humidity = 60, WarningAbove = -16, CriticalAbove = -14 },
-        new Room { Name = "Chilled", Temperature = 2.0, Humidity = 70, WarningAbove = 4, CriticalAbove = 6 },
-        new Room { Name = "Deep Freeze", Temperature = -25.0, Humidity = 55, WarningAbove = -22, CriticalAbove = -20 },
-    };
-    
+    private void Boost(RoomUnit room) => errorMessage = Plant.Boost(room.Settings.Id);
 
-    private class Room
-    {
-        
-        public string Name { get; set; } = "";
-        public double Temperature { get; set; }
-        public int Humidity { get; set; }
-        public double WarningAbove { get; set; }   
-        public double CriticalAbove { get; set; }  
-        public bool IsBoosting { get; set; }
-        public int BoostTicksLeft { get; set; }
-    }
-
+    public void Dispose() => Plant.Changed -= OnPlantChanged;
 }

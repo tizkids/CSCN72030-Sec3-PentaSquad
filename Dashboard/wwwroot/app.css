@@ -93,3 +93,38 @@ h1:focus {
     width: 300px;
 }
 .room-card.control-card { width: 300px; }
+
+/* L3: real device pages */
+.error-box {
+    background: #fde8e8;
+    border: 1px solid #e50000;
+    color: #a00000;
+    border-radius: 6px;
+    padding: 8px 12px;
+    margin-bottom: 12px;
+}
+.room-detail {
+    color: #555;
+    font-size: 0.85rem;
+    margin: 4px 0;
+}
+.toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    align-items: center;
+    margin-bottom: 12px;
+}
+.history-chart {
+    width: 100%;
+    max-width: 800px;
+    background: white;
+    border-radius: 10px;
+    box-shadow: 0 1px 3px #0003;
+}
+.history-chart text { font-size: 11px; fill: #555; }
+.history-chart .grid { stroke: #ddd; stroke-width: 1; }
+.history-chart .series { fill: none; stroke: #1b6ec2; stroke-width: 2; }
+.history-chart .limit { stroke-width: 1.5; stroke-dasharray: 6 4; }
+.history-chart .limit.warning { stroke: orange; }
+.history-chart .limit.critical { stroke: red; }
