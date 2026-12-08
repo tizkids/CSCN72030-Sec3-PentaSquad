@@ -1,7 +1,8 @@
 @page "/Controls"
 @rendermode InteractiveServer
-@using Scada.Core.Message
-@inject IMessageBus Bus
+@using ColdStorage.Devices
+@implements IAsyncDisposable
+@inject Generator Generator
 
 <PageTitle>Controls</PageTitle>
 
@@ -44,12 +45,14 @@
 
     <div class="room-card control-card">
         <h2>Backup Generator</h2>
-        <p>Status: @generatorState</p>
-        <button @onclick="ToggleGenerator">@(generatorState == "Standby" ? "Start" : "Stop")</button>
+        <p>Status: @Generator.Status</p>
+        <p>Fuel: @Generator.Fuel.ToString("F1")%</p>
+        <p>Runtime: @Generator.Runtime.ToString("F2") hours</p>
+        <button @onclick="ToggleGenerator">@(Generator.IsActive ? "Stop" : "Start")</button>
         <button @onclick="ToggleGeneratorFault">
-            @(generatorFaulty ? "Clear Fault" : "Simulate Fault")
+            @(Generator.IsFaulty ? "Clear Fault" : "Simulate Fault")
         </button>
-        @if (generatorFaulty)
+        @if (Generator.IsFaulty)
         {
             <p class="error">Generator is faulty!</p>
         }
@@ -83,10 +86,28 @@
         new RoomControls { Name = "Deep Freeze", DoorLocked = true },
     };
 
-    private string generatorState = "Standby";   // Standby / Running
-    private bool generatorFaulty = false;
     private string? errorMessage;
     private List<string> actionLog = new();
+    private readonly CancellationTokenSource refreshCancellation = new();
+    private Task? refreshTask;
+
+    protected override void OnInitialized()
+    {
+        refreshTask = RefreshGeneratorViewAsync(refreshCancellation.Token);
+    }
+
+    private async Task RefreshGeneratorViewAsync(CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+                await InvokeAsync(StateHasChanged);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+    }
 
     private void Log(string message)
     {
@@ -126,31 +147,28 @@
 
     private void ToggleGenerator()
     {
-        if (generatorFaulty)
+        errorMessage = null;
+        if (Generator.IsActive)
         {
-            errorMessage = "Cannot change generator state: generator is faulty";
-            Log("Generator is faulty");
+            Generator.Stop();
+            Log("Generator stopped");
             return;
         }
-        errorMessage = null;
-        generatorState = generatorState == "Standby" ? "Running" : "Standby";
-        Log($"Generator {(generatorState == "Running" ? "started" : "stopped")}");
+
+        Generator.Start();
+        Log(Generator.IsActive ? "Generator started" : "Generator could not start");
     }
+
     private void ToggleGeneratorFault()
     {
-        generatorFaulty = !generatorFaulty;
-
-        if (generatorFaulty)
-        {
-            generatorState = "Standby";
+        bool settingFault = !Generator.IsFaulty;
+        Generator.SetFault(settingFault);
+        if (settingFault)
             Log("Generator fault detected");
-            Bus.Publish("GeneratorFaultAlarm", "Backup generator fault");
-        }
         else
-        {
             Log("Generator fault cleared");
-        }
     }
+
     private void ToggleCompressorFault(RoomControls room)
     {
         room.CompressorFaulty = !room.CompressorFaulty;
@@ -163,5 +181,13 @@
         {
             Log($"{room.Name} compressor repaired");
         }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        refreshCancellation.Cancel();
+        if (refreshTask is not null)
+            await refreshTask;
+        refreshCancellation.Dispose();
     }
 }

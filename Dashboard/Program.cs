@@ -1,4 +1,5 @@
 using Dashboard.Components;
+using Dashboard;
 using ColdStorage.Devices;
 using ColdStorage.Storage;
 using Scada.Core.Message;
@@ -17,15 +18,23 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 builder.Services.AddSingleton<IMessageBus, MessageBus>();
 builder.Services.AddSingleton<AlarmManager>();
+builder.Services.AddSingleton<Generator>(services =>
+    new Generator(
+        "Generator-01",
+        "Backup generator",
+        services.GetRequiredService<IMessageBus>(),
+        roomId: builder.Configuration["Generator:RoomId"] ?? "Utility"));
 builder.Services.AddSingleton<ITelemetryStore>(_ => new SqliteTelemetryStore(telemetryDatabasePath));
 builder.Services.AddSingleton<TelemetryRecorder>(services =>
     new TelemetryRecorder(
         services.GetRequiredService<ITelemetryStore>(),
         services.GetRequiredService<IMessageBus>()));
+builder.Services.AddHostedService<GeneratorSimulationService>();
 
 var app = builder.Build();
 app.Services.GetRequiredService<AlarmManager>(); // create AlarmManager
 app.Services.GetRequiredService<TelemetryRecorder>(); // subscribe to telemetry events
+app.Services.GetRequiredService<Generator>(); // create generator and subscribe it to commands
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
