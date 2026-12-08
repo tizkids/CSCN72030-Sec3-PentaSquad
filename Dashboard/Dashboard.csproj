@@ -2,6 +2,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Managers\ColdStorage.Managers.csproj" />
+    <ProjectReference Include="..\Devices\ColdStorage.Devices.csproj" />
+    <ProjectReference Include="..\Storage\ColdStorage.Storage.csproj" />
   </ItemGroup>
 
   <PropertyGroup>
