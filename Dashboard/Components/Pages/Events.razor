@@ -1,0 +1,76 @@
+@page "/events"
+@rendermode InteractiveServer
+@using ColdStorage.Storage
+@inject IEventStore EventStore
+
+<PageTitle>Event History</PageTitle>
+
+<h1>Event History</h1>
+
+<div class="toolbar">
+    <label>
+        Show the last
+        <select @bind="hours" @bind:after="Load">
+            <option value="1">1 hour</option>
+            <option value="24">24 hours</option>
+            <option value="168">7 days</option>
+        </select>
+    </label>
+    <label>
+        Type
+        <select @bind="typeFilter">
+            <option value="">All</option>
+            @foreach (var type in events.Select(e => e.EventType).Distinct().Order())
+            {
+                <option value="@type">@type</option>
+            }
+        </select>
+    </label>
+    <button class="btn btn-secondary" @onclick="Load">Refresh</button>
+</div>
+
+@if (Shown.Count == 0)
+{
+    <p>No events in this period.</p>
+}
+else
+{
+    <table class="table">
+        <thead>
+            <tr><th>Time</th><th>Event</th><th>Source</th><th>Details</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var e in Shown)
+            {
+                <tr>
+                    <td>@e.Timestamp.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</td>
+                    <td>@e.EventType</td>
+                    <td>@e.Source</td>
+                    <td>@ColdStoragePlant.Describe(e)</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <p class="room-detail">@Shown.Count events, newest first.</p>
+}
+
+@code {
+    private const int MaxRows = 500;
+    private int hours = 24;
+    private string typeFilter = "";
+    private List<EventRecord> events = new();
+
+    private List<EventRecord> Shown => events
+        .Where(e => typeFilter == "" || e.EventType == typeFilter)
+        .Take(MaxRows)
+        .ToList();
+
+    protected override void OnInitialized() => Load();
+
+    // Events are saved by EventRecorder (K3) as they happen on the message bus.
+    private void Load()
+    {
+        DateTime end = DateTime.UtcNow;
+        events = EventStore.GetHistory(end.AddHours(-hours), end);
+    }
+}

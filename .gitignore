@@ -484,3 +484,8 @@ $RECYCLE.BIN/
 # SQLite database files
 *.db
 *.db-journal
+
+# Local SQLite database created by the dashboard
+*.db
+*.db-shm
+*.db-wal
